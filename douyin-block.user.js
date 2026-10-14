@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         抖音一键拉黑
+// @name         抖音一键拉黑·抖音弹幕跳转主页·抖音评论弹幕屏蔽词
 // @namespace    https://github.com/Lun-OS/Tampermonkey-Douyin_BlockPlus
-// @version      6.0
-// @description  抖音拉黑从未如此丝滑——0.01秒接口直封，无需模拟点击，无需跳转菜单。全场景（推荐/详情/评论/直播间...）按钮自动就位，点一下瞬间屏蔽/解除，纯净体验零等待。长按快捷键批量拉黑评论区所有用户（并发数与触发时间可配置），作者评论可选择性最后拉黑。关键词自动拉黑 + 命中隐藏，拉黑记录可查看与清除。
+// @version      6.3
+// @description  简单功能概括：无缝嵌入拉黑一键按钮在视频作者头像上方；抖音弹幕跳转主页、弹幕评论屏蔽词设置；右键弹幕追踪发布者；拉黑后自动触发不感兴趣；替换听抖音按钮为不感兴趣按钮...直接后台调用API接口，不干扰原有的用户交互体验
 // @author       Lun.
 // @match        https://www.douyin.com/*
 // @match        https://www.douyin.com/
@@ -14,8 +14,8 @@
 // @grant        unsafeWindow
 // @license      MIT
 // @run-at       document-end
-// @downloadURL https://update.greasyfork.org/scripts/575489/%E6%8A%96%E9%9F%B3%E4%B8%80%E9%94%AE%E6%8B%89%E9%BB%91.user.js
-// @updateURL https://update.greasyfork.org/scripts/575489/%E6%8A%96%E9%9F%B3%E4%B8%80%E9%94%AE%E6%8B%89%E9%BB%91.meta.js
+// @downloadURL https://update.greasyfork.org/scripts/575489/%E6%8A%96%E9%9F%B3%E4%B8%80%E9%94%AE%E6%8B%89%E9%BB%91%C2%B7%E6%8A%96%E9%9F%B3%E5%BC%B9%E5%B9%95%E8%B7%B3%E8%BD%AC%E4%B8%BB%E9%A1%B5%C2%B7%E6%8A%96%E9%9F%B3%E8%AF%84%E8%AE%BA%E5%BC%B9%E5%B9%95%E5%B1%8F%E8%94%BD%E8%AF%8D.user.js
+// @updateURL https://update.greasyfork.org/scripts/575489/%E6%8A%96%E9%9F%B3%E4%B8%80%E9%94%AE%E6%8B%89%E9%BB%91%C2%B7%E6%8A%96%E9%9F%B3%E5%BC%B9%E5%B9%95%E8%B7%B3%E8%BD%AC%E4%B8%BB%E9%A1%B5%C2%B7%E6%8A%96%E9%9F%B3%E8%AF%84%E8%AE%BA%E5%BC%B9%E5%B9%95%E5%B1%8F%E8%94%BD%E8%AF%8D.meta.js
 // ==/UserScript==
 
 (function() {
@@ -2521,6 +2521,19 @@
                     // 拉黑操作
                     if (data.block_status === 1) {
                         if (!silent) showToast('已拉黑该用户');
+                        
+                        // 如果开启拉黑后自动触发不感兴趣，则执行不感兴趣操作
+                        if (autoDislikeOnBlock) {
+                            setTimeout(() => {
+                                try {
+                                    triggerDislikeAfterBlock();
+                                    console.log('[抖音一键拉黑] 拉黑后自动触发不感兴趣');
+                                } catch (e) {
+                                    console.error('[抖音一键拉黑] 自动触发不感兴趣失败:', e);
+                                }
+                            }, 1000); // 延迟1秒执行，确保拉黑操作完成
+                        }
+                        
                         resolve({ success: true, isBlocked: true });
                     } else {
                         if (!silent) showToast('拉黑失败');
@@ -4984,6 +4997,11 @@
         processAllDanmu();
         processDanmakuDataListForBlockWord();
 
+        // 启动听抖音按钮替换为不感兴趣按钮（安装创建管线 Hook + 转换存量，无需循环扫描）
+        if (replaceListenWithDislike) {
+            replaceListenButtonsWithDislike();
+        }
+
         // 定时扫描弹幕（弹幕是动态滚动的，需要频繁检查）
         setInterval(() => {
             processAllDanmu();
@@ -5794,12 +5812,13 @@
     const STORAGE_ENABLE_RECOMMEND_BLOCK = 'douyin-block-enable-recommend';
     const STORAGE_ENABLE_VIDEO_DETAIL_BLOCK = 'douyin-block-enable-video-detail';
     const STORAGE_ENABLE_DANMU_RIGHT_CLICK = 'douyin-block-enable-danmu-right-click';
-    // const STORAGE_AUTO_DISLIKE = 'douyin-block-auto-dislike'; // 已注释：自动不感兴趣功能不完善
+    const STORAGE_AUTO_DISLIKE_ON_BLOCK = 'douyin-block-auto-dislike-on-block'; // 拉黑后自动触发不感兴趣
+    const STORAGE_REPLACE_LISTEN_WITH_DISLIKE = 'douyin-block-replace-listen-with-dislike'; // 替换听抖音按钮为不感兴趣按钮
     let blockShortcutKey = localStorage.getItem(STORAGE_KEY) || 'Q';
     let blockShortcutModifiers = JSON.parse(localStorage.getItem(STORAGE_MODIFIERS_KEY) || '{}');
     let commentShortcutEnabled = localStorage.getItem(STORAGE_COMMENT_SHORTCUT_KEY) !== 'false'; // 默认开启
     let batchLongPressMs = parseInt(localStorage.getItem(STORAGE_LONG_PRESS_MS) || '3000', 10);
-    // let autoDislikeOnBlock = localStorage.getItem(STORAGE_AUTO_DISLIKE) === 'true'; // 已注释
+    let autoDislikeOnBlock = localStorage.getItem(STORAGE_AUTO_DISLIKE_ON_BLOCK) === 'true'; // 拉黑后自动触发不感兴趣
     if (!Number.isFinite(batchLongPressMs) || batchLongPressMs < 500) batchLongPressMs = 5000;
     let batchConcurrency = parseInt(localStorage.getItem(STORAGE_BATCH_CONCURRENCY) || '10', 10);
     if (!Number.isFinite(batchConcurrency) || batchConcurrency < 1) batchConcurrency = 10;
@@ -5822,6 +5841,7 @@
     let enableRecommendBlock = localStorage.getItem(STORAGE_ENABLE_RECOMMEND_BLOCK) !== 'false';
     let enableVideoDetailBlock = localStorage.getItem(STORAGE_ENABLE_VIDEO_DETAIL_BLOCK) === 'true';
     let enableDanmuRightClick = localStorage.getItem(STORAGE_ENABLE_DANMU_RIGHT_CLICK) !== 'false';
+    let replaceListenWithDislike = localStorage.getItem(STORAGE_REPLACE_LISTEN_WITH_DISLIKE) === 'true'; // 替换听抖音按钮为不感兴趣按钮
     let blockLog = [];
     try {
         const raw = localStorage.getItem(STORAGE_LOG_DATA) || '[]';
@@ -6234,6 +6254,283 @@
     }
     */
 
+    // 不感兴趣菜单项图标（心碎 path，来自抖音原生 video-player-no-like 菜单项）
+    // 仅替换原 svg 内部的 path 与 viewBox，保留原 svg 元素的尺寸/类名，与其他按钮天然对齐
+    const DISLIKE_ICON_PATH = '<path fill-rule="evenodd" clip-rule="evenodd" d="M22 9.17756C22 9.15578 21.9993 9.13415 21.9979 9.11271C21.9993 9.05948 22 9.0061 22 8.95259C22 5.54223 19.2353 2.77759 15.825 2.77759C14.3806 2.77759 13.0513 3.27431 12 4.10469C10.9487 3.27431 9.61938 2.77759 8.175 2.77759C4.76464 2.77759 2 5.54223 2 8.95259C2 9.0062 2.00069 9.05968 2.00205 9.11301C2.00069 9.13435 2 9.15588 2 9.17756C2 10.4709 2.51833 11.7465 3.22256 12.8983C3.93327 14.0608 4.88418 15.1797 5.86669 16.1802C7.83219 18.1817 10.0219 19.8071 10.96 20.4729C11.5867 20.9176 12.4133 20.9176 13.04 20.4729C13.9781 19.8071 16.1678 18.1817 18.1333 16.1802C19.1158 15.1797 20.0667 14.0608 20.7774 12.8983C21.4817 11.7465 22 10.4709 22 9.17756ZM4 8.95259C4 6.6468 5.86921 4.77759 8.175 4.77759C9.00569 4.77759 9.7792 5.0196 10.4297 5.43793L10.0202 7.98603C10.0073 8.066 10.0273 8.14777 10.0757 8.21274L11.7057 10.403C11.752 10.4652 11.7724 10.543 11.7626 10.6199L11.4741 12.8919C11.4355 13.1962 11.8244 13.3555 12.0103 13.1115L13.895 10.6378C13.96 10.5525 13.9746 10.4391 13.9332 10.3402L13.0428 8.21329C13.0152 8.14735 13.0121 8.07371 13.034 8.00565L13.9249 5.23374C14.4949 4.94189 15.1405 4.77759 15.825 4.77759C18.1308 4.77759 20 6.6468 20 8.95259C20 9.01371 19.9987 9.07446 19.9961 9.13482C19.9943 9.17751 19.9952 9.22003 19.9987 9.26214C19.9765 10.0181 19.6587 10.894 19.0711 11.8551C18.4679 12.8416 17.6288 13.8395 16.7063 14.7789C14.9381 16.5795 12.9537 18.075 12 18.7581C11.0463 18.075 9.06189 16.5795 7.29368 14.7789C6.37124 13.8395 5.53206 12.8416 4.92891 11.8551C4.34127 10.8939 4.0234 10.0179 4.00124 9.2619C4.0048 9.21987 4.00571 9.17743 4.00389 9.13483C4.00131 9.07447 4 9.01371 4 8.95259Z" fill="currentColor"></path>';
+
+    // 模拟真实用户点击（完整 pointer/mouse 事件序列，可触发 React 合成事件）
+    // 注意：不传 view 属性——Tampermonkey 沙箱中的 window 是 Proxy，传给 MouseEvent 构造函数会抛 TypeError
+    function simulateDomClick(el) {
+        if (!el) return false;
+        try {
+            const rect = el.getBoundingClientRect();
+            const base = { bubbles: true, cancelable: true, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+            ['pointerover', 'pointerenter', 'pointerdown', 'pointerup', 'pointerleave'].forEach(t => {
+                try { el.dispatchEvent(new PointerEvent(t, { ...base, pointerId: 1, isPrimary: true, pointerType: 'mouse' })); } catch (e) { }
+            });
+            ['mouseover', 'mousedown', 'mouseup', 'click'].forEach(t => el.dispatchEvent(new MouseEvent(t, base)));
+            return true;
+        } catch (e) {
+            console.error('[抖音一键拉黑] simulateDomClick 失败:', e);
+            try { el.click(); } catch (e2) { }
+            return false;
+        }
+    }
+
+    // 从"更多"按钮的 React fiber 链上定位不感兴趣背后的处理函数 onDislike（不依赖菜单 UI）
+    function findDislikeHandler(cardRoot) {
+        try {
+            const scope = (cardRoot && cardRoot.querySelector) ? cardRoot : document;
+            const more = scope.querySelector('[data-e2e="video-play-more"]') || document.querySelector('[data-e2e="feed-active-video"] [data-e2e="video-play-more"]') || document.querySelector('[data-e2e="video-play-more"]');
+            if (!more) return null;
+            const fiberKey = Object.keys(more).find(k => k.startsWith('__reactFiber$'));
+            if (!fiberKey) return null;
+            let fiber = more[fiberKey];
+            for (let i = 0; i < 16 && fiber; i++) {
+                const mp = fiber.memoizedProps;
+                if (mp && typeof mp.onDislike === 'function') return mp.onDislike;
+                fiber = fiber.return;
+            }
+        } catch (e) { }
+        return null;
+    }
+
+    // 无感触发不感兴趣：直接调用 React 组件的 onDislike 处理函数，不打开菜单、不模拟点击
+    // 失败时回退到菜单模拟方式（兼容抖音前端结构变更）
+    function triggerDislike(cardRoot) {
+        const handler = findDislikeHandler(cardRoot);
+        if (handler) {
+            try {
+                handler();
+                console.log('[抖音一键拉黑] 已无感触发不感兴趣（直接调用 onDislike 处理函数）');
+                return true;
+            } catch (e) {
+                console.error('[抖音一键拉黑] onDislike 调用失败，回退菜单模拟:', e);
+            }
+        }
+        return triggerDislikeViaMenu(cardRoot);
+    }
+
+    // 回退方案：打开"更多"菜单并点击"不感兴趣"菜单项
+    function triggerDislikeViaMenu(cardRoot) {
+        try {
+            let item = document.querySelector('[data-e2e="video-player-no-like"]');
+            if (item) {
+                simulateDomClick(item);
+                console.log('[抖音一键拉黑] 已点击不感兴趣菜单项');
+                return true;
+            }
+            const scope = (cardRoot && cardRoot.querySelector) ? cardRoot : document;
+            const more = scope.querySelector('[data-e2e="video-play-more"]') || document.querySelector('[data-e2e="feed-active-video"] [data-e2e="video-play-more"]') || document.querySelector('[data-e2e="video-play-more"]');
+            if (!more) {
+                console.warn('[抖音一键拉黑] 未找到更多按钮，回退R键');
+                const opts = { key: 'r', code: 'KeyR', keyCode: 82, which: 82, bubbles: true, cancelable: true };
+                document.dispatchEvent(new KeyboardEvent('keydown', opts));
+                window.dispatchEvent(new KeyboardEvent('keydown', opts));
+                return false;
+            }
+            simulateDomClick(more);
+            setTimeout(() => {
+                item = document.querySelector('[data-e2e="video-player-no-like"]');
+                if (item) {
+                    simulateDomClick(item);
+                    console.log('[抖音一键拉黑] 已触发不感兴趣操作（菜单模拟）');
+                } else {
+                    console.warn('[抖音一键拉黑] 菜单项未出现，回退R键');
+                    const opts = { key: 'r', code: 'KeyR', keyCode: 82, which: 82, bubbles: true, cancelable: true };
+                    document.dispatchEvent(new KeyboardEvent('keydown', opts));
+                    window.dispatchEvent(new KeyboardEvent('keydown', opts));
+                }
+            }, 400);
+            return true;
+        } catch (e) {
+            console.error('[抖音一键拉黑] 菜单模拟触发不感兴趣失败:', e);
+            return false;
+        }
+    }
+
+    // 拉黑后触发不感兴趣（直接调用背后处理函数，无 UI 感知）
+    function triggerDislikeAfterBlock() {
+        try {
+            const activeCard = document.querySelector('[data-e2e="feed-active-video"]');
+            triggerDislike(activeCard);
+            return true;
+        } catch (e) {
+            console.error('[抖音一键拉黑] 拉黑后触发不感兴趣失败:', e);
+            return false;
+        }
+    }
+
+    // 对按钮容器应用图标替换/点击拦截/tooltip 修正（label 已挂载到容器时调用）
+    function applyDislikeToContainer(container) {
+        if (!container || container.nodeType !== 1) return;
+
+        // 图标：保留原 svg 元素（尺寸/类名/CSS 全不变，天然与其他按钮对齐），仅替换 viewBox 与内部 path
+        const svg = container.querySelector('svg');
+        if (svg && svg.getAttribute('data-douyin-block-dislike-icon') !== '1') {
+            svg.setAttribute('data-douyin-block-dislike-icon', '1');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            try { svg.innerHTML = DISLIKE_ICON_PATH; } catch (e) { }
+        }
+
+        // 拦截原"听抖音"点击（capture 阶段阻断 React 根容器合成事件），触发不感兴趣
+        if (container.getAttribute('data-douyin-block-dislike-bound') !== '1') {
+            container.setAttribute('data-douyin-block-dislike-bound', '1');
+            container.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                const card = container.closest('[data-e2e="feed-item"]') || container.closest('[data-e2e="feed-active-video"]');
+                triggerDislike(card);
+                console.log('[抖音一键拉黑] 已触发不感兴趣（替换按钮点击）');
+            }, true);
+        }
+
+        // 修正悬停 tooltip：抖音的 tooltip 为 hover 时才创建的 portal，动态把"听抖音"改为"不感兴趣"
+        const outer = container.closest('[data-popupid]') || container.parentElement;
+        if (outer && outer.getAttribute('data-douyin-block-tip-bound') !== '1') {
+            outer.setAttribute('data-douyin-block-tip-bound', '1');
+            outer.addEventListener('mouseenter', () => {
+                const fix = () => {
+                    const popupid = outer.getAttribute('data-popupid') || outer.getAttribute('aria-describedby');
+                    if (popupid) {
+                        const tip = document.getElementById(popupid);
+                        if (tip && (tip.textContent || '').trim() === '听抖音') tip.textContent = '不感兴趣';
+                    }
+                    document.querySelectorAll('[class*="tooltip" i], [role="tooltip"]').forEach(tip => {
+                        if ((tip.textContent || '').trim() === '听抖音') tip.textContent = '不感兴趣';
+                    });
+                };
+                setTimeout(fix, 30);
+                setTimeout(fix, 150);
+            });
+        }
+    }
+
+    // 将单个"听抖音"文字元素转换为"不感兴趣"（零延迟生效）
+    // 若其容器尚未挂载（React 构建子树过程中），标记为 pending，待容器插入时由 Hook 补全图标/监听
+    function convertListenLabelToDislike(label) {
+        if (!label || label.nodeType !== 1) return;
+        const mark = label.getAttribute('data-douyin-block-dislike');
+        if (mark === '1' || mark === 'pending') return;
+        const t = (label.textContent || '').trim();
+        if (t !== '听抖音' && t !== '不感兴趣') return;
+        const mounted = !!label.parentElement;
+        label.setAttribute('data-douyin-block-dislike', mounted ? '1' : 'pending');
+        label.textContent = '不感兴趣';
+        label.style.fontSize = '12px';
+        if (mounted) applyDislikeToContainer(label.parentElement);
+    }
+
+    // 补全子树中 pending 状态的标签（其容器已挂载后调用）
+    function finishPendingInSubtree(node) {
+        if (!node || node.nodeType !== 1) return;
+        if (node.getAttribute('data-douyin-block-dislike') === 'pending') {
+            node.setAttribute('data-douyin-block-dislike', '1');
+            applyDislikeToContainer(node.parentElement);
+        }
+        if (!node.querySelectorAll) return;
+        const pendings = node.querySelectorAll('[data-douyin-block-dislike="pending"]');
+        for (const p of pendings) {
+            p.setAttribute('data-douyin-block-dislike', '1');
+            applyDislikeToContainer(p.parentElement);
+        }
+    }
+
+    // 在子树内扫描"听抖音"叶子文字并转换（用于已存在的存量节点）
+    function patchListenButtonsInSubtree(root) {
+        if (!root) return;
+        if (root.nodeType === 1 && root.children && root.children.length === 0 && (root.textContent || '').trim() === '听抖音') {
+            convertListenLabelToDislike(root);
+        }
+        if (!root.querySelectorAll) return;
+        const list = root.querySelectorAll('div,span,p');
+        for (const el of list) {
+            if (el.children.length !== 0) continue;
+            if ((el.textContent || '').trim() !== '听抖音') continue;
+            convertListenLabelToDislike(el);
+        }
+    }
+
+    // Hook DOM 插入管线：在 React 创建"听抖音"按钮节点、插入文档之前同步改写，零延迟无闪烁
+    let listenHookInstalled = false;
+    function installListenButtonCreationHook() {
+        if (listenHookInstalled) return;
+        listenHookInstalled = true;
+        const origAppend = Node.prototype.appendChild;
+        const origInsert = Node.prototype.insertBefore;
+        const origReplace = Node.prototype.replaceChild;
+
+        // 返回需要在插入完成后处理的节点数组（文本节点场景），其余场景即时处理返回 null
+        function quickPatch(node, parent, deferred) {
+            if (!replaceListenWithDislike || !node) return;
+            try {
+                // 文本节点：插入前先改写 data（零闪烁）；容器处理延后到插入完成后（此时 parent 才有文本内容/父链）
+                if (node.nodeType === 3) {
+                    if ((node.data || '').trim() === '听抖音') {
+                        node.data = '不感兴趣';
+                        if (parent && parent.nodeType === 1) deferred.push(parent);
+                    }
+                    return;
+                }
+                // DocumentFragment：React 批量插入时逐个检查子节点
+                if (node.nodeType === 11) {
+                    Array.prototype.forEach.call(node.childNodes, child => quickPatch(child, parent, deferred));
+                    return;
+                }
+                if (node.nodeType !== 1) return;
+                // 元素子树：仅当包含"听抖音"文本时才深入处理
+                if ((node.textContent || '').indexOf('听抖音') === -1) return;
+                patchListenButtonsInSubtree(node);
+            } catch (e) { }
+        }
+
+        function installHookWrappers() {
+            Node.prototype.appendChild = function (child) {
+                const deferred = [];
+                try { quickPatch(child, this, deferred); } catch (e) { }
+                const result = origAppend.apply(this, arguments);
+                try {
+                    for (const node of deferred) convertListenLabelToDislike(node);
+                    if (child && child.nodeType === 1) finishPendingInSubtree(child);
+                } catch (e) { }
+                return result;
+            };
+            Node.prototype.insertBefore = function (child, reference) {
+                const deferred = [];
+                try { quickPatch(child, this, deferred); } catch (e) { }
+                const result = origInsert.apply(this, arguments);
+                try {
+                    for (const node of deferred) convertListenLabelToDislike(node);
+                    if (child && child.nodeType === 1) finishPendingInSubtree(child);
+                } catch (e) { }
+                return result;
+            };
+            Node.prototype.replaceChild = function (child, oldChild) {
+                const deferred = [];
+                try { quickPatch(child, this, deferred); } catch (e) { }
+                const result = origReplace.apply(this, arguments);
+                try {
+                    for (const node of deferred) convertListenLabelToDislike(node);
+                    if (child && child.nodeType === 1) finishPendingInSubtree(child);
+                } catch (e) { }
+                return result;
+            };
+        }
+        installHookWrappers();
+        console.log('[抖音一键拉黑] 已安装听抖音按钮创建管线 Hook');
+    }
+
+    // 入口：安装创建管线 Hook（一次性）+ 转换当前存量按钮（一次性），不再依赖观察器循环替换
+    function replaceListenButtonsWithDislike() {
+        try {
+            installListenButtonCreationHook();
+            patchListenButtonsInSubtree(document.body);
+        } catch (e) {
+            console.error('[抖音一键拉黑] 替换听抖音按钮失败:', e);
+        }
+    }
+
     function triggerBlockFromShortcut() {
         // 1. 优先检查焦点所在的按钮
         const focusedBtn = getFocusedBlockButton();
@@ -6607,6 +6904,20 @@
                             <span class="douyin-block-settings-slider" id="log-block-slider"></span>
                         </label>
                     </div>
+                    <div class="douyin-block-settings-row" style="margin-top: 16px; padding-top: 12px; border-top: 1px solid #333;">
+                        <span class="douyin-block-settings-label" style="flex: 1;">拉黑后自动触发不感兴趣<br><span style="font-size: 11px; color: #888;">（拉黑用户后自动对该内容执行不感兴趣操作）</span></span>
+                        <label class="douyin-block-settings-switch">
+                            <input type="checkbox" id="auto-dislike-toggle" ${autoDislikeOnBlock ? 'checked' : ''}>
+                            <span class="douyin-block-settings-slider" id="auto-dislike-slider"></span>
+                        </label>
+                    </div>
+                    <div class="douyin-block-settings-row" style="margin-top: 12px;">
+                        <span class="douyin-block-settings-label" style="flex: 1;">替换听抖音按钮为不感兴趣<br><span style="font-size: 11px; color: #888;">（将视频下方的"听抖音"按钮替换为"不感兴趣"按钮）</span></span>
+                        <label class="douyin-block-settings-switch">
+                            <input type="checkbox" id="replace-listen-toggle" ${replaceListenWithDislike ? 'checked' : ''}>
+                            <span class="douyin-block-settings-slider" id="replace-listen-slider"></span>
+                        </label>
+                    </div>
                     <div class="douyin-block-settings-row" style="margin-top: 8px;">
                         <button id="open-block-log-btn" class="douyin-block-settings-save" style="background:#2a2a2a;margin-top:0;flex:1;">查看拉黑记录（${blockLog.length}）</button>
                     </div>
@@ -6755,6 +7066,8 @@
         let tempEnableRecommend = enableRecommendBlock;
         let tempEnableVideoDetail = enableVideoDetailBlock;
         let tempEnableDanmuRightClick = enableDanmuRightClick;
+        let tempAutoDislikeOnBlock = autoDislikeOnBlock;
+        let tempReplaceListenWithDislike = replaceListenWithDislike;
 
         input.focus();
         input.select();
@@ -6818,6 +7131,22 @@
             });
         }
 
+        // 拉黑后自动触发不感兴趣开关
+        const autoDislikeToggle = overlay.querySelector('#auto-dislike-toggle');
+        if (autoDislikeToggle) {
+            autoDislikeToggle.addEventListener('change', (e) => {
+                tempAutoDislikeOnBlock = e.target.checked;
+            });
+        }
+
+        // 替换听抖音按钮为不感兴趣按钮开关
+        const replaceListenToggle = overlay.querySelector('#replace-listen-toggle');
+        if (replaceListenToggle) {
+            replaceListenToggle.addEventListener('change', (e) => {
+                tempReplaceListenWithDislike = e.target.checked;
+            });
+        }
+
         // 关键词 textarea
         wordsInput.addEventListener('input', (e) => {
             tempWordsText = e.target.value;
@@ -6877,6 +7206,9 @@
                 enableRecommendBlock = !!tempEnableRecommend;
                 enableVideoDetailBlock = !!tempEnableVideoDetail;
                 enableDanmuRightClick = !!tempEnableDanmuRightClick;
+                // 保存新设置
+                autoDislikeOnBlock = !!tempAutoDislikeOnBlock;
+                replaceListenWithDislike = !!tempReplaceListenWithDislike;
 
                 localStorage.setItem(STORAGE_KEY, blockShortcutKey);
                 localStorage.setItem(STORAGE_MODIFIERS_KEY, JSON.stringify(blockShortcutModifiers));
@@ -6895,8 +7227,16 @@
                 localStorage.setItem(STORAGE_ENABLE_RECOMMEND_BLOCK, String(enableRecommendBlock));
                 localStorage.setItem(STORAGE_ENABLE_VIDEO_DETAIL_BLOCK, String(enableVideoDetailBlock));
                 localStorage.setItem(STORAGE_ENABLE_DANMU_RIGHT_CLICK, String(enableDanmuRightClick));
+                localStorage.setItem(STORAGE_AUTO_DISLIKE_ON_BLOCK, String(autoDislikeOnBlock));
+                localStorage.setItem(STORAGE_REPLACE_LISTEN_WITH_DISLIKE, String(replaceListenWithDislike));
 
                 showToast('设置已保存');
+                // 立即应用：听抖音按钮替换（开启后立即替换并启动监听）
+                if (replaceListenWithDislike) {
+                    try {
+                        replaceListenButtonsWithDislike();
+                    } catch (e) { console.error('[抖音一键拉黑] 即时替换听抖音按钮失败:', e); }
+                }
                 // 保存后立即对新评论/已加载弹幕生效
                 processAllCommentsForBlockWord();
                 processAllDanmu();
@@ -7152,6 +7492,10 @@
             setTimeout(() => {
                 try { insertButtonForRecommendLiveStream(); } catch (e) { console.log(e); }
                 try { insertButtonsForAll(); } catch (e) { console.log(e); }
+                // 确保创建管线 Hook 已安装（幂等），新渲染的按钮将在插入时被即时转换
+                if (replaceListenWithDislike) {
+                    replaceListenButtonsWithDislike();
+                }
             }, 500);
         }
     }
