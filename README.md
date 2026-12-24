@@ -12,7 +12,7 @@
 
 | 平台 | 状态 | 脚本文件 |
 | :--- | :--- | :--- |
-| 抖音网页版（`www.douyin.com`） | ✅ 已支持 | [`NoAIslop.js`](https://raw.githubusercontent.com/GreenDic/Tampermonkey-NoAIslop/main/NoAIslop.js) |
+| 抖音网页版（`www.douyin.com`） | ✅ 已支持 | [`NoAIslop.js`](https://raw.githubusercontent.com/GreenDic/Tampermonkey-NoAIslop/main/noaislop.js) |
 | Bilibili 网页版（`www.bilibili.com`） | 🚧 计划中 | — |
 | TikTok 网页版（`www.tiktok.com`） | 🚧 计划中 | — |
 
@@ -33,7 +33,7 @@
 1. 安装浏览器扩展 **Tampermonkey** 或 **Violentmonkey**。
    * *提示：Chrome / Edge 138+ 需在扩展管理页开启「允许运行用户脚本」。*
 2. 点击上方表格中对应平台的脚本链接，或直接点击下方链接：
-   * **[👉 获取抖音网页版脚本](https://raw.githubusercontent.com/GreenDic/Tampermonkey-NoAIslop/main/NoAIslop.js)**
+   * **[👉 获取脚本](https://raw.githubusercontent.com/GreenDic/Tampermonkey-NoAIslop/main/noaislop.js)**
 3. 打开对应视频平台并刷新页面，阅读并同意免责声明后即可使用。
 4. **建议**：先在默认的 `仅跳过` 模式下确认识别准确率，再视需要切换到 `拉黑+跳过`。
 
@@ -81,7 +81,7 @@
 1. Install **Tampermonkey** or **Violentmonkey**.
    * *Note: On Chrome / Edge 138+, enable "Allow User Scripts" in extension settings.*
 2. Click the script link for your platform (or the link below):
-   * **[👉 Get Douyin Web Script](https://raw.githubusercontent.com/GreenDic/Tampermonkey-NoAIslop/main/NoAIslop.js)**
+   * **[👉 Get Script](https://raw.githubusercontent.com/GreenDic/Tampermonkey-NoAIslop/main/noaislop.js)**
 3. Open/refresh the platform website and accept the disclaimer to start.
 4. **Tip**: Verify accuracy in the default `仅跳过` (Skip only) mode before switching to `拉黑+跳过` (Block + Skip).
 
