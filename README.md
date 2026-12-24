@@ -1,36 +1,99 @@
-## 产品概述
-针对抖音原生拉黑流程冗余、操作路径繁琐、使用场景受限等问题开发的增强工具。摒弃多层页面跳转与手动逐级点击的传统模式，依托底层接口调用实现一键极速拉黑，全面覆盖平台主流使用场景，同时新增弹幕右键溯源功能，大幅提升使用效率与场景实用性。
+# NoAIslop
 
-## 现存问题对比
-| 使用痛点 | 官方原生操作 | 本插件能力 |
-| ---- | ---- | ---- |
-| 操作耗时 | 需跳转2至3级页面，单次操作耗时5秒以上 | 单次点击即可完成操作，响应无延迟 |
-| 操作路径 | 必须进入用户主页，逐层打开菜单执行拉黑 | 功能入口常驻可视区域，无需切换页面 |
-| 适用场景 | 仅支持从用户主页发起拉黑操作 | 推荐流、视频详情页、评论区、直播间全场景适配 |
+**[中文说明](#中文说明) | [English](#english)**
 
-## 核心能力
-1. **极速接口调用**
-直接调用平台内部屏蔽接口，不依赖模拟点击与页面渲染等待，摆脱页面跳转限制，指令下发与执行同步完成，执行效率远高于原生流程。
+---
 
-2. **全场景功能覆盖**
-功能入口根据页面形态自适应展示，推荐视频互动区、视频作者信息栏、评论条目、直播间内均配备独立操作入口，全场景均可快速执行拉黑操作。
+## 中文说明
 
-3. **界面原生适配**
-界面元素遵循平台视觉规范设计，状态标识清晰区分正常、已拉黑状态，与原生界面深度融合，无视觉干扰，不遮挡原有内容展示。
+**NoAIslop** 是一个基于油猴（Tampermonkey / Violentmonkey）的浏览器脚本集合，用于自动识别并屏蔽各视频平台上带有 AIGC / AI 生成声明标签的低质内容。
 
-4. **高精度用户数据解析**
-可从页面地址、DOM节点、页面初始化数据、服务端渲染数据及内嵌框架中多维度提取用户唯一标识，数据识别准确率高，保障功能稳定执行。
+### 支持平台
 
-5. **自定义快捷按键**
-支持自主配置操作快捷键，可按需绑定组合键、单键等多种按键方案，进一步简化操作步骤，适配不同使用习惯。
+| 平台 | 状态 | 脚本文件 |
+| :--- | :--- | :--- |
+| 抖音网页版（`www.douyin.com`） | ✅ 已支持 | [`NoAIslop.js`](https://raw.githubusercontent.com/GreenDic/Tampermonkey-NoAIslop/main/NoAIslop.js) |
+| Bilibili 网页版（`www.bilibili.com`） | 🚧 计划中 | — |
+| TikTok 网页版（`www.tiktok.com`） | 🚧 计划中 | — |
 
-6. **多层请求防护机制**
-自动适配平台各类请求签名规则，集成XHR、Fetch、专属网络请求三重调用方案，规避接口校验限制，保证拉黑、解除拉黑指令稳定执行。
+### 核心思路与功能
 
-7. **操作可逆设计**
-已屏蔽用户可再次点击功能按钮解除拉黑，操作可回滚，有效避免误操作带来的问题。
+* **AIGC 标签识别**：结合页面内存元数据与官方声明文案（创作者声明、平台疑似 AI 提示、含 AI 生成内容标识）进行检测，排除评论区、输入框与视频标题，尽量减少误伤。
+* **三种模式自由切换**（页面右下角悬浮面板）：
+  * `仅跳过`（默认）：触发「不感兴趣」并切换到下一条，不占用平台黑名单名额；
+  * `拉黑+跳过`：调用平台网页版现有接口将作者写入**官方账号黑名单**（与移动端 App 同步），并跳过当前视频；
+  * `暂停`：临时停止自动处理。
+* **手动拉黑与评论区拉黑**：面板提供一键拉黑当前作者按钮；当前已支持版本同时保留了评论区一键拉黑 / 解除拉黑按钮。
+* **防误伤与防风控**：自动拉黑前二次校验当前视频（防快速滑动误操作）；内置冷却间隔与单页自动拉黑上限；接口报错自动降级回 `仅跳过`。
+* **记录与诊断**：支持一键导出 JSON 拉黑记录、复制当前视频诊断信息。
+* **本地运行与免责声明**：首次使用需同意免责声明后才会启用，所有设置与记录仅保存在浏览器本地，不向任何第三方服务器发送数据。
 
-8. **弹幕右键溯源（新增）**
-新增弹幕右键菜单功能，在弹幕内容上点击右键，可直接跳转至对应用户主页。快速定位弹幕发布者，便于追溯言论来源，针对性处理不良发言、对立引战等内容。
+### 安装方式
 
-# 拉黑名额宝贵，官方限制最大5000个，请珍惜自己的黑名单余额
+1. 安装浏览器扩展 **Tampermonkey** 或 **Violentmonkey**。
+   * *提示：Chrome / Edge 138+ 需在扩展管理页开启「允许运行用户脚本」。*
+2. 点击上方表格中对应平台的脚本链接，或直接点击下方链接：
+   * **[👉 获取抖音网页版脚本](https://raw.githubusercontent.com/GreenDic/Tampermonkey-NoAIslop/main/NoAIslop.js)**
+3. 打开对应视频平台并刷新页面，阅读并同意免责声明后即可使用。
+4. **建议**：先在默认的 `仅跳过` 模式下确认识别准确率，再视需要切换到 `拉黑+跳过`。
+
+### 注意事项
+
+* 各视频平台的官方黑名单通常存在人数上限（请按需分配名额）。
+* 平台随时可能调整前端结构或接口校验策略；如遇漏识别、误判或失效，请点击面板「复制诊断」并提交 Issue。
+* 本项目与各视频平台官方无关，账号风控及相关操作风险由使用者自行承担。
+
+### 致谢与协议
+
+* **上游代码致谢**：抖音版脚本的核心拉黑接口、数据读取、评论区拉黑按钮及免责声明框架源自 [Lun-OS/Tampermonkey-Douyin_BlockPlus](https://github.com/Lun-OS/Tampermonkey-Douyin_BlockPlus)（作者：[Lun.](https://github.com/Lun-OS)），上游原始部分继续适用 **MIT 协议**。
+* **检测思路致谢**：抖音网页版三类 AI 声明标识的分类方式及「作者声明：」前缀兼容思路参考自 [Frequenk/douyin-enhancer-userscript](https://github.com/Frequenk/douyin-enhancer-userscript)（网页抖音体验增强，作者：[Frequenk](https://github.com/Frequenk)，GPL-3.0）。本项目仅参考其标签分类与设计思路，未直接复用其源代码。
+* **本项目协议**：新增与修改部分适用 **MITNC-1.0**（SPDX: `LicenseRef-MITNC-1.0`，见 [the-shop/mitnc](https://github.com/the-shop/mitnc)）。
+* 完整条款见仓库 `LICENSE` 文件。
+
+---
+
+## English
+
+**NoAIslop** is a collection of userscripts (Tampermonkey / Violentmonkey) for detecting and skipping or blocking AIGC-labeled videos across video platforms.
+
+### Supported Platforms
+
+| Platform | Status | Script |
+| :--- | :--- | :--- |
+| Douyin Web (`www.douyin.com`) | ✅ Supported | [`NoAIslop.js`](https://raw.githubusercontent.com/GreenDic/Tampermonkey-NoAIslop/main/NoAIslop.js) |
+| Bilibili Web (`www.bilibili.com`) | 🚧 Planned | — |
+| TikTok Web (`www.tiktok.com`) | 🚧 Planned | — |
+
+### Features
+
+* **Dual-layer AIGC detection**: Inspects both in-memory video metadata and visible official disclosure labels (creator AI declarations, platform suspected AI notices, and "contains AI-generated content" tags), while excluding comments, inputs, and video captions to minimize false positives.
+* **Three modes** (floating panel at the bottom-right corner):
+  * `仅跳过` (Skip only, default): Triggers "Not Interested" and advances to the next video without using official blocklist slots.
+  * `拉黑+跳过` (Block + Skip): Adds the creator to your **official platform account blocklist** (synced with the mobile App) and skips the video.
+  * `暂停` (Pause): Temporarily pauses automatic handling.
+* **Manual & comment blocking**: Includes a one-click button in the panel to block the current video's creator, plus one-click comment block/unblock buttons (where supported).
+* **Safety guardrails**: Re-verifies the active video before executing an auto-block to avoid blocking the next creator during fast scrolling, enforces a cooldown and per-tab auto-block cap, and automatically falls back to Skip-only on request errors.
+* **Export & diagnostics**: One-click JSON export of your block log and a diagnostic copy button for troubleshooting.
+* **Local-only with disclaimer**: Inactive until you accept the first-run disclaimer. All settings and logs stay strictly in local browser storage.
+
+### Installation
+
+1. Install **Tampermonkey** or **Violentmonkey**.
+   * *Note: On Chrome / Edge 138+, enable "Allow User Scripts" in extension settings.*
+2. Click the script link for your platform (or the link below):
+   * **[👉 Get Douyin Web Script](https://raw.githubusercontent.com/GreenDic/Tampermonkey-NoAIslop/main/NoAIslop.js)**
+3. Open/refresh the platform website and accept the disclaimer to start.
+4. **Tip**: Verify accuracy in the default `仅跳过` (Skip only) mode before switching to `拉黑+跳过` (Block + Skip).
+
+### Notes
+
+* Official platform blocklists generally have account-count limits.
+* Platforms may change their frontend DOM or API validation at any time. If a label is missed or blocking fails, click "复制诊断" and open an Issue.
+* This project is unaffiliated with any listed platform. Users assume all risks related to account actions or limits.
+
+### Attribution & License
+
+* **Upstream code**: The Douyin script's core block API, metadata extraction, comment block button, and disclaimer structure are derived from [Lun-OS/Tampermonkey-Douyin_BlockPlus](https://github.com/Lun-OS/Tampermonkey-Douyin_BlockPlus) (by [Lun.](https://github.com/Lun-OS)) and remain under the original **MIT License**.
+* **Detection design reference**: The three-category classification of Douyin AI disclosure labels and optional prefix handling were inspired by [Frequenk/douyin-enhancer-userscript](https://github.com/Frequenk/douyin-enhancer-userscript) (by [Frequenk](https://github.com/Frequenk), GPL-3.0). Idea/design reference only; no source code was copied.
+* **Project additions & modifications**: Licensed under **MITNC-1.0** (SPDX: `LicenseRef-MITNC-1.0`, see [the-shop/mitnc](https://github.com/the-shop/mitnc)).
+* See `LICENSE` for full terms.
