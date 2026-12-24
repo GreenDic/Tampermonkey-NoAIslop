@@ -923,7 +923,7 @@
 
     const head = document.createElement('div');
     head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-weight:600;';
-    head.innerHTML = `<span>🛡 AIGC 屏蔽</span><span id="as-fold" style="font-size:11px;color:#aaa;">${cfg.collapsed ? '展开' : '收起'}</span>`;
+    head.innerHTML = `<span>NoAIslop</span><span id="as-fold" style="font-size:11px;color:#aaa;">${cfg.collapsed ? '展开' : '收起'}</span>`;
 
     bodyEl = document.createElement('div');
     bodyEl.style.cssText = `margin-top:6px;display:${cfg.collapsed ? 'none' : 'block'};`;
